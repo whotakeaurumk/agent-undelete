@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_undelete.cli import main  # noqa: E402
 from agent_undelete.logs import Words, heredocs, mentions  # noqa: E402
+from agent_undelete.lost import claude_paths, group  # noqa: E402
 from agent_undelete.paths import Target, absolute, safe  # noqa: E402
 
 ROOT = "C:\\work\\lost\\"
@@ -220,6 +221,35 @@ class Search(Case):
     def test_non_ascii_folder(self):
         self.log.call("Write", {"file_path": "C:\\work\\ışık\\a.txt", "content": "a"})
         self.assertEqual(list(self.recover("ışık")), ["a.txt"])
+
+
+class Lost(Case):
+    def test_missing_files_are_grouped_under_the_highest_missing_folder(self):
+        disk = {"/w", "/w/kept", "/w/kept/here.txt"}
+        paths = {"/w/gone/a/1.txt": 5.0, "/w/gone/b/2.txt": 9.0, "/w/kept/3.txt": 7.0, "/w/kept/here.txt": 8.0, "Q:/x/4.txt": 1.0}
+        folders, skipped = group(paths, disk.__contains__, lambda p: p.startswith("/"))
+        self.assertEqual([(f.path, f.whole, f.files, f.last) for f in folders], [("/w/gone", True, 2, 9.0), ("/w/kept", False, 1, 7.0)])
+        self.assertEqual(skipped, 1)
+
+    def test_failed_and_unanswered_calls_are_not_lost_files(self):
+        self.log.write("a.txt", 'text with "is_error":true inside')
+        self.log.read("never-there.txt", ["x"], error=True)
+        self.log.write("b.txt", "x", answer=False)
+        self.log.save()
+        self.assertEqual(list(claude_paths(self.log.home / "projects/p/s1.jsonl")), ["C:/work/lost/a.txt"])
+
+    def test_command(self):
+        kept, gone = self.base / "kept.txt", self.base / "old" / "gone.txt"
+        kept.write_text("x")
+        for path in (kept, gone):
+            self.log.call("Write", {"file_path": str(path), "content": "x"})
+        self.log.save()
+        text = io.StringIO()
+        with redirect_stdout(text):
+            code = main(["lost", "--claude-home", str(self.log.home), "--codex-home", str(self.base / "none"), "--workers", "1"])
+        self.assertEqual(code, 0)
+        self.assertIn("1 missing files in 1 places", text.getvalue())
+        self.assertIn("/old", text.getvalue())
 
 
 class Safety(Case):

@@ -17,7 +17,13 @@ pip install ./agent-undelete
 
 ## Use
 
-See what is there. This writes nothing:
+Not sure what is gone? List the folders whose files are in the logs but no longer on the disk:
+
+```
+agent-undelete lost --days 14
+```
+
+See what can be recovered from one of them. This writes nothing:
 
 ```
 agent-undelete scan "C:\work\my-project\notes" --files
@@ -34,6 +40,7 @@ The target can be a full path, or only the last part of one, such as `my-project
 | Option | Meaning |
 |---|---|
 | `--older` | also write the older versions of each file (`recover` only) |
+| `--all` | show every place, not only the 30 newest (`lost` only) |
 | `--files` | list every file and its missing lines (`scan` only) |
 | `--days 7` | read only logs changed in the last 7 days |
 | `--session ID` | read only logs whose path contains this text |

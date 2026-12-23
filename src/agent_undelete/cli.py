@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .logs import collect
+from .lost import find_lost
 from .paths import Target, key, safe
 from .replay import GOOD, ORDER, replay
 
@@ -106,10 +107,14 @@ def parser():
                                 "Works offline, never changes a log, never runs a logged command.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name, text in (("scan", "show what can be recovered, write nothing"), ("recover", "write the recovered files into a new folder")):
+    for name, text in (("lost", "list folders with files that are in the logs but no longer on the disk, write nothing"),
+                       ("scan", "show what can be recovered, write nothing"), ("recover", "write the recovered files into a new folder")):
         c = sub.add_parser(name, help=text, description=text)
-        c.add_argument("target", help="the lost folder or file: a full path, or the last part of one such as notes/drafts")
-        if name == "recover":
+        if name != "lost":
+            c.add_argument("target", help="the lost folder or file: a full path, or the last part of one such as notes/drafts")
+        if name == "lost":
+            c.add_argument("--all", action="store_true", help="show every folder, not only the 30 newest")
+        elif name == "recover":
             c.add_argument("--out", required=True, help="output folder, must be new or empty")
             c.add_argument("--older", action="store_true", help="also write the older versions of each file")
         else:
@@ -123,11 +128,32 @@ def parser():
     return p
 
 
+def show_lost(a, homes, since):
+    print("Reading the logs. This can take a minute for each 15 GB.", file=sys.stderr, flush=True)
+    folders, skipped, looked = find_lost(*homes, a.session, since, a.workers)
+    print(f"{looked} logs read, {sum(f.files for f in folders)} missing files in {len(folders)} places")
+    shown = folders if a.all else folders[:30]
+    for f in shown:
+        print(f"  {when(f.last)[:16]}  {f.files:5}  {f.path}" + ("" if f.whole else "   (folder exists, files missing)"))
+    if len(shown) < len(folders):
+        print(f"  ... {len(folders) - len(shown)} older places, use --all")
+    if skipped:
+        print(f"{skipped} files are on a drive or system this computer cannot check.")
+    if not folders:
+        return 1
+    print("Missing can also mean moved or renamed. Next: agent-undelete scan FOLDER --files")
+    return 0
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     a = parser().parse_args(argv)
+    homes = (None if a.only == "codex" else Path(a.claude_home), None if a.only == "claude" else Path(a.codex_home))
+    since = time.time() - a.days * 86400 if a.days else 0.0
+    if a.command == "lost":
+        return show_lost(a, homes, since)
     if a.command == "recover" and Path(a.out).exists() and (not Path(a.out).is_dir() or any(Path(a.out).iterdir())):
         print(f"error: {a.out} already has content. Choose a new or empty folder.", file=sys.stderr)
         return 2
@@ -136,8 +162,7 @@ def main(argv=None):
     except ValueError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    events, looked = collect(target, None if a.only == "codex" else Path(a.claude_home), None if a.only == "claude" else Path(a.codex_home),
-                             a.session, time.time() - a.days * 86400 if a.days else 0.0, a.workers)
+    events, looked = collect(target, *homes, a.session, since, a.workers)
     files = replay(events, key)
     named = names({k: f for k, f in files.items() if f.status or f.pictures}, target)
     print(f"{looked} logs read, {len(named)} files found for {a.target}")
