@@ -8,11 +8,27 @@ Deleted a folder your coding agent worked on? If Claude Code or Codex wrote, edi
 * Merges main sessions, sub-agents, resumed sessions and Codex sessions by time.
 * Marks incomplete files as incomplete and lists the missing lines.
 
+![Finding and recovering a deleted folder with agent-undelete](demo/demo.gif)
+
+## Try it now
+
+With [uv](https://docs.astral.sh/uv/), without installing anything permanently. This only lists what is missing:
+
+```
+uvx --from git+https://github.com/whotakeaurumk/agent-undelete agent-undelete lost --days 14
+```
+
 ## Install
 
 ```
-git clone https://github.com/whotakeaurumk/agent-undelete
-pip install ./agent-undelete
+pip install git+https://github.com/whotakeaurumk/agent-undelete
+```
+
+Or let Claude Code do the recovery. Add the plugin, then tell Claude which files are gone:
+
+```
+/plugin marketplace add whotakeaurumk/agent-undelete
+/plugin install agent-undelete@agent-undelete
 ```
 
 ## Use
