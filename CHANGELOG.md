@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Claude Code plugin with a recovery skill, one-line start in the README, demo recording.
+
 ## 0.2.0
 
 New command `lost`: lists folders whose files are in the logs but no longer on the disk.

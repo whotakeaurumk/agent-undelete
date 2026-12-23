@@ -1,0 +1,12 @@
+{
+  "name": "agent-undelete",
+  "description": "Recover deleted files from local Claude Code and Codex session logs",
+  "owner": { "name": "AurumK" },
+  "plugins": [
+    {
+      "name": "agent-undelete",
+      "source": "./",
+      "description": "Lets Claude find and recover files that were deleted from your computer"
+    }
+  ]
+}

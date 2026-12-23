@@ -1,0 +1,21 @@
+name: demo
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install .
+      - uses: charmbracelet/vhs-action@v3.0.0
+        with:
+          path: demo/demo.tape
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo
+          path: demo/demo.gif
+          if-no-files-found: error
