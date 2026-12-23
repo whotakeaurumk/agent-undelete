@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_undelete.cli import main  # noqa: E402
-from agent_undelete.logs import Words, heredocs, mentions  # noqa: E402
+from agent_undelete.logs import heredocs  # noqa: E402
 from agent_undelete.lost import claude_paths, group  # noqa: E402
 from agent_undelete.paths import Target, absolute, safe  # noqa: E402
 
@@ -211,12 +211,14 @@ class Search(Case):
         self.log.call("Write", {"file_path": "C:\\work\\LoSt\\a.txt", "content": "a"})
         self.assertEqual(self.recover("c:/WORK/lost")["a.txt"]["status"], "complete")
 
-    def test_word_on_a_block_border_is_found(self):
-        path = self.base / "x.jsonl"
-        for shift in range(12):
-            path.write_bytes(b"." * shift + b"needle" + b"." * 20)
-            self.assertTrue(mentions(path, Words("needle"), block=8))
-        self.assertFalse(mentions(path, Words("needles"), block=8))
+    def test_relative_backup_path_in_a_session_started_inside_the_folder(self):
+        self.log.row({"type": "user", "cwd": "C:\\work\\lost", "message": {"content": "hi"}})
+        self.log.row({"type": "file-history-delta", "trackingPath": "a.txt", "backup": {"backupFileName": "0b@v1", "backupTime": "2026-01-01T11:00:00Z"}, "cwd": ""})
+        store = self.log.home / "file-history/s1/0b@v1"
+        store.parent.mkdir(parents=True)
+        store.write_bytes(b"kept")
+        self.assertEqual(self.recover()["a.txt"]["status"], "complete")
+        self.assertEqual(self.data("files/a.txt"), b"kept")
 
     def test_non_ascii_folder(self):
         self.log.call("Write", {"file_path": "C:\\work\\ışık\\a.txt", "content": "a"})

@@ -5,7 +5,7 @@ import re
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
-from .logs import TOOL_ID, as_dict, find_logs, seconds
+from .logs import HEAD, as_dict, find_logs, idents, seconds
 from .paths import DRIVE, absolute, key
 
 FAILED = re.compile(rb'"is_error"\s*:\s*true')
@@ -18,16 +18,6 @@ class Folder:
     whole: bool                    # the folder itself is gone, not only files in it
     files: int = 0
     last: float = 0.0
-
-
-def idents(line):
-    """The tool call ids in a result line. Lines can hold megabytes of picture data, so the regex starts only where the key is."""
-    at = line.find(b'"tool_use_id"')
-    while at >= 0:
-        m = TOOL_ID.match(line, at)
-        if m:
-            yield m[1].decode("utf-8", "replace")
-        at = line.find(b'"tool_use_id"', at + 1)
 
 
 def claude_paths(path):
@@ -60,7 +50,7 @@ def codex_paths(path):
     cwd, out = "", {}
     with path.open("rb") as handle:
         for line in handle:
-            head = line[:600]                          # the record type comes first, before any content
+            head = line[:HEAD]                         # the record type comes first, before any content
             if not any(m in head for m in (b'"session_meta"', b'"turn_context"', b'"FileChange"', b'"patch_apply_end"')):
                 continue
             try:

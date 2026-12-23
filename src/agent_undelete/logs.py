@@ -48,7 +48,6 @@ class Words:
         self.forms = sorted({json.dumps(f, ensure_ascii=flag)[1:-1].encode() for f in forms for flag in (True, False)})
         if any_case:
             self.forms = sorted({f.lower() for f in self.forms})
-        self.longest = max(map(len, self.forms))
 
     def inside(self, data):
         if self.any_case:
@@ -56,33 +55,27 @@ class Words:
         return any(f in data for f in self.forms)
 
 
-MARKS = (b'"tool_use"', b'"tool_result"', b'"file-history-', b'"session_meta"', b'"turn_context"', b'"FileChange"', b'"patch_apply_end"')
-
-
-def mentions(path, words, block=8 << 20):
-    """Whether the log holds one of the words, read in pieces so a huge log does not fill the memory."""
-    with path.open("rb") as handle:
-        tail = b""
-        while True:
-            piece = handle.read(block)
-            if not piece:
-                return False
-            if words.inside(tail + piece[:words.longest]) or words.inside(piece):
-                return True
-            tail = piece[-words.longest:]
-
-
+HEAD = 600
+CWD = re.compile(rb'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"')
 TOOL_ID = re.compile(rb'"tool_use_id"\s*:\s*"([^"]+)"')
 
 
-def rows(path, words, wanted):
-    """(line number, parsed row) of the lines wanted() accepts. A log that never mentions the target is skipped unparsed."""
+def idents(line):
+    """The tool call ids in a result line. Lines can hold megabytes of picture data, so the regex starts only where the key is."""
+    at = line.find(b'"tool_use_id"')
+    while at >= 0:
+        m = TOOL_ID.match(line, at)
+        if m:
+            yield m[1].decode("utf-8", "replace")
+        at = line.find(b'"tool_use_id"', at + 1)
+
+
+def rows(path, wanted):
+    """(line number, parsed row) of the lines wanted() accepts. One pass, and only those lines are parsed."""
     try:
-        if not mentions(path, words):
-            return
         with path.open("rb") as handle:
             for number, line in enumerate(handle, 1):
-                if any(m in line for m in MARKS) and wanted(line):
+                if wanted(line):
                     try:
                         row = json.loads(line)
                     except ValueError:
@@ -151,15 +144,21 @@ def claude_log(path, words, history):
     calls, results, events, cwd, name = {}, {}, [], "", path.name
     seen = set()
 
+    home = []                                         # the first working directory, and whether it names the target
+
     def wanted(line):
+        if not home:
+            m = CWD.search(line)
+            if m:
+                home.extend((json.loads(b'"' + m[1] + b'"'), words.inside(m[1])))
         if b'"file-history-' in line[:200]:
-            return True
-        if b'"tool_result"' in line and any(m.decode("utf-8", "replace") in calls for m in TOOL_ID.findall(line)):
-            return True
+            return bool(home and home[1]) or words.inside(line)
+        if b'"tool_result"' in line:
+            return bool(calls) and any(i in calls for i in idents(line))
         return b'"tool_use"' in line and words.inside(line)      # the row names its working directory too, so relative paths are found
 
-    for number, row in rows(path, words, wanted):
-        cwd = cwd or row.get("cwd") or ""
+    for number, row in rows(path, wanted):
+        cwd = cwd or (home[0] if home else "")
         kind = row.get("type")
         if kind in ("file-history-snapshot", "file-history-delta"):
             if kind == "file-history-snapshot":
@@ -265,13 +264,14 @@ def codex_log(path, words):
     cwd, seen, inside = "", set(), False
 
     def wanted(line):
-        if b'"session_meta"' in line[:300] or b'"turn_context"' in line[:300]:
+        head = line[:HEAD]                            # the record type comes first, before any content
+        if b'"session_meta"' in head or b'"turn_context"' in head:
             return True
-        if b'"FileChange"' not in line and b'"patch_apply_end"' not in line:
+        if b'"FileChange"' not in head and b'"patch_apply_end"' not in head:
             return False
         return inside or words.inside(line)
 
-    for number, row in rows(path, words, wanted):
+    for number, row in rows(path, wanted):
         body = as_dict(row.get("payload"))
         if row.get("type") in ("session_meta", "turn_context"):
             cwd = body.get("cwd") or cwd
