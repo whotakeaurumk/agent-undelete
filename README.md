@@ -31,6 +31,13 @@ Or let Claude Code do the recovery. Add the plugin, then tell Claude which files
 /plugin install agent-undelete@agent-undelete
 ```
 
+In Codex:
+
+```
+codex plugin marketplace add whotakeaurumk/agent-undelete
+codex plugin add agent-undelete@agent-undelete
+```
+
 ## Use
 
 Not sure what is gone? List the folders whose files are in the logs but no longer on the disk:

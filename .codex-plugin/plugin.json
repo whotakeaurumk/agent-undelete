@@ -1,0 +1,33 @@
+{
+  "name": "agent-undelete",
+  "version": "0.2.0",
+  "description": "Recover deleted files from local Codex and Claude Code session logs",
+  "author": {
+    "name": "AurumK",
+    "url": "https://github.com/whotakeaurumk"
+  },
+  "homepage": "https://github.com/whotakeaurumk/agent-undelete",
+  "repository": "https://github.com/whotakeaurumk/agent-undelete",
+  "license": "MIT",
+  "keywords": [
+    "file-recovery",
+    "undelete",
+    "session-logs"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Agent Undelete",
+    "shortDescription": "Bring back files from session logs",
+    "longDescription": "Finds files that an agent wrote, edited or read and that are no longer on the disk, rebuilds them from the local session logs into a new folder, and marks each one as complete, outdated or partial. Works offline and never changes a log.",
+    "developerName": "AurumK",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive"
+    ],
+    "websiteURL": "https://github.com/whotakeaurumk/agent-undelete",
+    "defaultPrompt": [
+      "Find files that are in my session logs but no longer on my disk.",
+      "My notes folder was deleted. Show what can be recovered."
+    ]
+  }
+}

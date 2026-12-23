@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Claude Code plugin with a recovery skill, one-line start in the README, demo recording.
+Claude Code and Codex plugin with a recovery skill, security policy, one-line start in the README, demo recording.
 
 ## 0.2.0
 
